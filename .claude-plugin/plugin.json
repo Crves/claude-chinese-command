@@ -1,0 +1,17 @@
+{
+  "name": "command-translator",
+  "displayName": "命令翻译器",
+  "description": "在执行 Bash 命令前，自动翻译为中文解释并按风险等级（高/中/低）分类展示",
+  "version": "1.0.0",
+  "author": {
+    "name": "jingshan"
+  },
+  "license": "MIT",
+  "keywords": [
+    "bash",
+    "translation",
+    "chinese",
+    "security",
+    "command-explainer"
+  ]
+}
