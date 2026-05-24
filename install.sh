@@ -17,54 +17,77 @@ INSTALL_PATH="${CACHE_DIR}/${PLUGIN_NAME}"
 MANIFEST="${HOME}/.claude/plugins/installed_plugins.json"
 MODE="${1:-copy}"
 
+# 需要安装的文件/目录（不包含 .git、.claude 等无关文件）
+INSTALL_FILES=(
+    ".claude-plugin"
+    "hooks"
+    "scripts"
+    "LICENSE"
+    "README.md"
+)
+
 echo "==> 安装 command-translator 插件 v${VERSION}..."
 
-# ── 备份 manifest ───────────────────────────────────
-if [ -f "$MANIFEST" ]; then
-    cp "$MANIFEST" "${MANIFEST}.bak"
-fi
-
-# ── 安装文件 ────────────────────────────────────────
-mkdir -p "$CACHE_DIR"
-
-if [ "$MODE" = "--symlink" ]; then
-    rm -rf "$INSTALL_PATH" 2>/dev/null || true
-    ln -s "$SCRIPT_DIR" "$INSTALL_PATH"
-    echo "   → 软链接: $SCRIPT_DIR → $INSTALL_PATH"
-else
-    rm -rf "$INSTALL_PATH" 2>/dev/null || true
-    cp -r "$SCRIPT_DIR" "$INSTALL_PATH"
-    echo "   → 复制: $SCRIPT_DIR → $INSTALL_PATH"
-fi
-
-# ── 注册到 installed_plugins.json ──────────────────
-NOW="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
-
-# 优先用 python3，回退到 python
+# ── 检测可用的 Python（实际执行测试，避免 Windows python3 误判）──
 PYTHON_CMD=""
 for cmd in python3 python; do
-    if command -v "$cmd" &>/dev/null; then
+    if "$cmd" -c "print(1)" &>/dev/null; then
         PYTHON_CMD="$cmd"
         break
     fi
 done
 
 if [ -z "$PYTHON_CMD" ]; then
-    echo "❌ 需要 Python 来注册插件"
+    echo "❌ 未找到可用的 Python，请先安装 Python 3"
     exit 1
 fi
+
+echo "   → 使用 Python: $PYTHON_CMD"
+
+# ── 备份 manifest ───────────────────────────────────
+if [ -f "$MANIFEST" ]; then
+    cp "$MANIFEST" "${MANIFEST}.bak"
+fi
+
+# ── 安装文件（只复制必要文件）────────────────────────
+mkdir -p "$INSTALL_PATH"
+
+if [ "$MODE" = "--symlink" ]; then
+    rm -rf "$INSTALL_PATH" 2>/dev/null || true
+    ln -s "$SCRIPT_DIR" "$INSTALL_PATH"
+    echo "   → 软链接: $SCRIPT_DIR → $INSTALL_PATH"
+else
+    # 清理旧安装
+    rm -rf "$INSTALL_PATH" 2>/dev/null || true
+    mkdir -p "$INSTALL_PATH"
+
+    for item in "${INSTALL_FILES[@]}"; do
+        src="$SCRIPT_DIR/$item"
+        if [ -e "$src" ]; then
+            cp -r "$src" "$INSTALL_PATH/"
+            echo "   → 复制: $item"
+        fi
+    done
+fi
+
+# ── 注册到 installed_plugins.json ──────────────────
+NOW="$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
 
 if [ ! -f "$MANIFEST" ]; then
     echo '{"version":2,"plugins":{}}' > "$MANIFEST"
 fi
 
+# 使用正斜杠路径（兼容 Windows）
+INSTALL_PATH_FWD="${INSTALL_PATH//\\//}"
+
 "$PYTHON_CMD" -c "
-import json
-manifest_path = r'$MANIFEST'
-plugin_id = '$PLUGIN_ID'
-install_path = r'$INSTALL_PATH'
-version = '$VERSION'
-now = '$NOW'
+import json, sys
+
+manifest_path = sys.argv[1]
+plugin_id = sys.argv[2]
+install_path = sys.argv[3]
+version = sys.argv[4]
+now = sys.argv[5]
 
 with open(manifest_path) as f:
     data = json.load(f)
@@ -82,7 +105,8 @@ data.setdefault('plugins', {})[plugin_id] = [entry]
 with open(manifest_path, 'w') as f:
     json.dump(data, f, indent=2, ensure_ascii=False)
     f.write('\n')
-"
+" "$MANIFEST" "$PLUGIN_ID" "$INSTALL_PATH_FWD" "$VERSION" "$NOW"
+
 echo "   → 已注册到 installed_plugins.json"
 
 echo ""

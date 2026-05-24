@@ -1,6 +1,9 @@
 #!/bin/sh
 # 跨平台 Python 启动器
-# macOS/Linux: python3 优先
-# Windows (Git Bash): python 优先
+# 通过实际执行测试来检测可用 Python，避免 Windows python3 误判
 DIR="$(cd "$(dirname "$0")" && pwd)"
-python3 "$DIR/translate.py" 2>/dev/null || python "$DIR/translate.py"
+if python3 -c "pass" 2>/dev/null; then
+    python3 "$DIR/translate.py"
+else
+    python "$DIR/translate.py"
+fi
