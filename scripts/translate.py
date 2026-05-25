@@ -13,7 +13,7 @@ PreToolUse hook: 将 Bash 命令翻译为中文解释，按风险等级分类展
   CMD_TRANSLATOR_API_KEY  — API Key（默认复用 ANTHROPIC_AUTH_TOKEN）
   CMD_TRANSLATOR_BASE_URL — API Base URL（auto 模式下自动推断）
   CMD_TRANSLATOR_MODEL    — 模型名（auto 模式下按 provider 选默认模型）
-  CMD_TRANSLATOR_WARN_LEVEL — 触发强制确认的最低风险等级: low / medium / high（默认 medium）
+  CMD_TRANSLATOR_WARN_LEVEL — 触发强制确认的最低风险等级: none / low / medium / high（默认 medium）
   CMD_TRANSLATOR_QUIET    — 设为 1 则无 API Key 时静默
 """
 
@@ -72,23 +72,37 @@ MODEL = os.environ.get("CMD_TRANSLATOR_MODEL", _preset.get("model", "glm-4-flash
 QUIET = os.environ.get("CMD_TRANSLATOR_QUIET", "") == "1"
 WARN_LEVEL = os.environ.get("CMD_TRANSLATOR_WARN_LEVEL", "medium").lower()
 
-# ── 高风险命令模式（无需调 API 即可判定）──────────────
+# ── 规则配置 ─────────────────────────────────────────
+SCRIPT_DIR = Path(__file__).parent
+USER_RULES_PATH = Path.home() / ".claude" / "command-translator" / "rules.json"
+DEFAULT_RULES_PATH = SCRIPT_DIR / "rules.json"
+
+
+def load_rules() -> dict:
+    """加载规则配置：用户配置覆盖默认配置"""
+    data = {}
+    for path in [DEFAULT_RULES_PATH, USER_RULES_PATH]:
+        if path.exists():
+            try:
+                with open(path, encoding="utf-8") as f:
+                    user_data = json.load(f)
+                data.update(user_data)
+            except (json.JSONDecodeError, OSError):
+                pass
+    return data
+
+
+RULES = load_rules()
+
 HIGH_RISK_PATTERNS = [
-    re.compile(r"\brm\s+(-[a-zA-Z]*f[a-zA-Z]*\s+|-r\s+|--force\s+)", re.IGNORECASE),
-    re.compile(r"\bgit\s+push\s+.*--force", re.IGNORECASE),
-    re.compile(r"\bgit\s+reset\s+--hard", re.IGNORECASE),
-    re.compile(r"\bchmod\s+[0-7]*777", re.IGNORECASE),
-    re.compile(r"\bsudo\b", re.IGNORECASE),
-    re.compile(r"\bdd\s+.*of=", re.IGNORECASE),
-    re.compile(r"\bmkfs\b", re.IGNORECASE),
-    re.compile(r">\s*/dev/sd", re.IGNORECASE),
-    re.compile(r"\bdocker\s+(rm|rmi|system\s+prune|volume\s+prune)", re.IGNORECASE),
-    re.compile(r"\bkubectl\s+delete\s", re.IGNORECASE),
-    re.compile(r"\bsystemctl\s+(restart|stop|disable)", re.IGNORECASE),
-    re.compile(r"\biptables\s+-F\b", re.IGNORECASE),
-    re.compile(r"\bcurl\s+.*\|\s*(ba)?sh", re.IGNORECASE),
-    re.compile(r"\bwget\s+.*\|\s*(ba)?sh", re.IGNORECASE),
+    re.compile(p, re.IGNORECASE) for p in RULES.get("high", [])
 ]
+
+RISK_DESCRIPTIONS = RULES.get("descriptions", {
+    "HIGH": "删除文件/目录、强制覆盖、修改权限、修改系统配置、格式化、删除容器/卷、强制推送等不可逆操作",
+    "MEDIUM": "安装/卸载软件、修改用户文件、网络请求、重启服务、数据库操作等有影响的操作",
+    "LOW": "查看信息、搜索、统计等只读无害操作",
+})
 
 PROMPT = """你是命令行翻译助手。分析以下 Shell 命令：
 
@@ -99,9 +113,9 @@ PROMPT = """你是命令行翻译助手。分析以下 Shell 命令：
 风险等级|中文解释
 
 风险等级只能是以下之一：
-- HIGH: 删除文件/目录、强制覆盖、修改权限、修改系统配置、格式化、删除容器/卷、强制推送等不可逆操作
-- MEDIUM: 安装/卸载软件、修改用户文件、网络请求、重启服务、数据库操作等有影响的操作
-- LOW: 查看信息、搜索、统计等只读无害操作
+- HIGH: {high_desc}
+- MEDIUM: {medium_desc}
+- LOW: {low_desc}
 
 中文解释规则：
 1. 一句话概括命令意图（≤50字）
@@ -160,7 +174,11 @@ def call_llm(command: str, description: str) -> dict:
             {
                 "role": "user",
                 "content": PROMPT.format(
-                    command=command, description=description or "无描述"
+                    command=command,
+                    description=description or "无描述",
+                    high_desc=RISK_DESCRIPTIONS.get("HIGH", ""),
+                    medium_desc=RISK_DESCRIPTIONS.get("MEDIUM", ""),
+                    low_desc=RISK_DESCRIPTIONS.get("LOW", ""),
                 ),
             }
         ],
@@ -231,7 +249,6 @@ def translate(command: str, description: str) -> dict:
 
 
 def format_message(risk: str, text: str) -> str:
-    """根据风险等级生成纯文本展示（hook 无控制终端，不能用 ANSI）"""
     if risk == "high":
         sep = "━" * 44
         return (
@@ -284,14 +301,25 @@ def main() -> None:
     text = result.get("text", "")
     msg = format_message(risk, text)
 
-    output = {
-        "systemMessage": msg,
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": msg,
-        },
-    }
+    # 根据配置决定展示位置：弹窗 or 日志
+    force_dialog = False
+    if WARN_LEVEL != "none":
+        risk_threshold = RISK_LEVELS.get(WARN_LEVEL, 99)
+        if RISK_LEVELS.get(risk, 1) >= risk_threshold:
+            force_dialog = True
+
+    if force_dialog:
+        output = {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "ask",
+                "permissionDecisionReason": msg,
+            },
+        }
+    else:
+        output = {
+            "systemMessage": msg,
+        }
 
     json.dump(output, sys.stdout)
     sys.exit(0)

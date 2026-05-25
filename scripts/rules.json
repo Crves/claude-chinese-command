@@ -1,0 +1,28 @@
+{
+  "high": [
+    "rm\\s+(-[a-zA-Z]*f[a-zA-Z]*\\s+|-r\\s+|--force\\s+)",
+    "git\\s+push\\s+.*--force",
+    "git\\s+reset\\s+--hard",
+    "git\\s+clean\\s+-f",
+    "chmod\\s+[0-7]*777",
+    "sudo\\b",
+    "dd\\s+.*of=",
+    "mkfs\\b",
+    "shutdown\\b",
+    "reboot\\b",
+    ">\\s*/dev/sd",
+    "docker\\s+(rm|rmi|system\\s+prune|volume\\s+prune)",
+    "kubectl\\s+delete\\s",
+    "systemctl\\s+(restart|stop|disable)",
+    "iptables\\s+-F\\b",
+    "npm\\s+publish\\b",
+    "drop\\s+database\\b",
+    "curl\\s+.*\\|\\s*(ba)?sh",
+    "wget\\s+.*\\|\\s*(ba)?sh"
+  ],
+  "descriptions": {
+    "HIGH": "删除文件/目录、强制覆盖、修改权限、修改系统配置、格式化、删除容器/卷、强制推送等不可逆操作",
+    "MEDIUM": "安装/卸载软件、修改用户文件、网络请求、重启服务、数据库操作等有影响的操作",
+    "LOW": "查看信息、搜索、统计等只读无害操作"
+  }
+}
