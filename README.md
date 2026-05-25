@@ -15,29 +15,21 @@ Claude Code 插件 — 在执行 Bash 命令前，自动将命令翻译为中文
 
 ## 安装
 
-### 方式一：Homebrew（推荐，macOS / Linux）
+### 方式一：Claude Code CLI
 
 ```bash
-brew tap jingshan/tap
-brew install command-translator
-command-translator-setup
+claude plugin install github:<user>/claude-chinese-command
 ```
 
-### 方式二：Claude Code CLI
+### 方式二：手动安装
 
 ```bash
-claude plugin install github:jingshan/claude-chinese-command
-```
-
-### 方式三：手动安装
-
-```bash
-git clone https://github.com/jingshan/claude-chinese-command.git
+git clone https://github.com/<user>/claude-chinese-command.git
 cd claude-chinese-command
 ./install.sh
 ```
 
-### 方式四：开发模式（软链接，修改即生效）
+### 方式三：开发模式（软链接，修改即生效）
 
 ```bash
 ./install.sh --symlink
@@ -165,21 +157,7 @@ Claude Code 准备执行 Bash 命令
   → 用户看到翻译后决定是否执行
 ```
 
-## 发布 Homebrew 新版本
-
-1. 更新 `.claude-plugin/plugin.json` 中的 `version`
-2. 更新 `Formula/command-translator.rb` 中的 `version` 和 `url`
-3. 计算新 tarball 的 SHA256 并更新 `sha256` 字段
-4. 打 Git tag：`git tag v1.x.x && git push --tags`
-5. 在 GitHub 创建 Release，上传 tarball
-
 ## 卸载
-
-**Homebrew：**
-```bash
-brew uninstall command-translator
-# 手动清理 ~/.claude/plugins/cache/command-translator/
-```
 
 **手动：**
 1. 从 `~/.claude/settings.json` 的 `enabledPlugins` 中移除 `"command-translator@command-translator": true`

@@ -90,12 +90,6 @@ HIGH_RISK_PATTERNS = [
     re.compile(r"\bwget\s+.*\|\s*(ba)?sh", re.IGNORECASE),
 ]
 
-# 无需翻译的安全命令（Unix + Windows）
-SAFE_COMMANDS = [
-    re.compile(r"^(cd|pwd|echo|ls|cat|head|tail|less|wc|file|which|type|whoami|date|true|false|man|tree|find|grep|sort|uniq|diff|touch|mkdir|rmdir|cp|mv|printenv|uname|hostname|id|uptime)\b"),
-    re.compile(r"^(dir|type|where|ver|set|cls|more)\b", re.IGNORECASE),  # Windows
-]
-
 PROMPT = """你是命令行翻译助手。分析以下 Shell 命令：
 
 命令: {command}
@@ -156,14 +150,6 @@ def classify_risk(command: str) -> str:
         if p.search(command):
             return "high"
     return ""
-
-
-def is_safe_command(command: str) -> bool:
-    stripped = command.strip().split("\n")[0].strip()
-    for p in SAFE_COMMANDS:
-        if p.match(stripped):
-            return True
-    return False
 
 
 def call_llm(command: str, description: str) -> dict:
@@ -285,10 +271,6 @@ def main() -> None:
     description = tool_input.get("description", "")
 
     if not command.strip():
-        json.dump({}, sys.stdout)
-        sys.exit(0)
-
-    if is_safe_command(command):
         json.dump({}, sys.stdout)
         sys.exit(0)
 
