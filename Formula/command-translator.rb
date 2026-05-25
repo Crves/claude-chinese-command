@@ -1,7 +1,7 @@
 class CommandTranslator < Formula
   desc "Claude Code plugin that translates Bash commands into Chinese explanations with risk classification"
-  homepage "https://github.com/<user>/claude-chinese-command"
-  url "https://github.com/<user>/claude-chinese-command/archive/refs/tags/v1.0.0.tar.gz"
+  homepage "https://github.com/Crves/claude-chinese-command"
+  url "https://github.com/Crves/claude-chinese-command/archive/refs/tags/v1.0.0.tar.gz"
   sha256 "PLACEHOLDER_REPLACE_WITH_ACTUAL_SHA256"
   version "1.0.0"
   license "MIT"

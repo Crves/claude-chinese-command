@@ -18,13 +18,13 @@ Claude Code 插件 — 在执行 Bash 命令前，自动将命令翻译为中文
 ### 方式一：Claude Code CLI
 
 ```bash
-claude plugin install github:<user>/claude-chinese-command
+claude plugin install github:Crves/claude-chinese-command
 ```
 
 ### 方式二：手动安装
 
 ```bash
-git clone https://github.com/<user>/claude-chinese-command.git
+git clone https://github.com/Crves/claude-chinese-command.git
 cd claude-chinese-command
 ./install.sh
 ```
