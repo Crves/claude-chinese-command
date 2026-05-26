@@ -16,10 +16,14 @@ Claude Code 插件 — 在执行 Bash 命令前，自动将命令翻译为中文
 
 ## 安装
 
-### 方式一：Claude Code CLI
+### 方式一：Marketplace 安装（推荐）
 
 ```bash
-claude plugin install github:Crves/claude-chinese-command
+# 1. 添加 marketplace
+claude plugin marketplace add Crves/claude-marketplace
+
+# 2. 安装插件
+claude plugin install command-translator
 ```
 
 ### 方式二：手动安装
